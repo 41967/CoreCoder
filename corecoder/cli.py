@@ -1,5 +1,7 @@
 """Interactive REPL - the user-facing terminal interface."""
-
+# 翻译过来就是：面向用户的交互式终端界面。
+# - CLI（Command Line Interface）：命令行界面。
+# - REPL（Read-Eval-Print Loop）：读取、执行、输出、循环。
 import argparse
 import os
 import sys
@@ -24,7 +26,7 @@ from .tools import ALL_TOOLS
 console = Console()
 err_console = Console(stderr=True)
 
-
+# 解析命令行参数
 def _parse_args():
     p = argparse.ArgumentParser(
         prog="corecoder",
@@ -40,22 +42,22 @@ def _parse_args():
     p.add_argument("-v", "--version", action="version", version=f"%(prog)s {__version__}")
     return p.parse_args()
 
-
+# 主程序入口
 def main():
-    args = _parse_args()
+    args = _parse_args()# 1. 解析命令行参数
 
-    if args.demo:
+    if args.demo: # 2. 判断是否运行演示
         from .demo import run_demo
         raise SystemExit(run_demo())
 
-    config = Config.from_env()
+    config = Config.from_env() # 3. 读取配置
 
     # CLI args override env vars
     if args.model:
         config.model = args.model
     if args.base_url:
         config.base_url = args.base_url
-    if args.api_key:
+    if args.api_key:# 4. 检查 API Key
         config.api_key = args.api_key
 
     if not config.api_key:
@@ -75,7 +77,7 @@ def main():
         sys.exit(1)
 
     llm_cls = LiteLLM if config.provider == "litellm" else LLM
-    llm = llm_cls(
+    llm = llm_cls( # 5. 创建大模型客户端
         model=config.model,
         api_key=config.api_key,
         base_url=config.base_url,
@@ -83,13 +85,13 @@ def main():
         max_tokens=config.max_tokens,
     )
     # consent layer: ask in the REPL, refuse in one-shot mode, --yes skips it
-    if args.yes:
+    if args.yes:  # 6. 创建权限管理器
         permission = Permission(allow_all=True)
     elif args.prompt:
         permission = Permission()
     else:
         permission = Permission(ask=_ask_permission, persist_path=DEFAULT_STORE)
-    agent = Agent(
+    agent = Agent( # 7. 创建 Agent
         llm=llm,
         tools=[*ALL_TOOLS, *load_mcp_tools()],
         max_context_tokens=config.max_context_tokens,
@@ -112,14 +114,14 @@ def main():
             sys.exit(1)
 
     # one-shot mode
-    if args.prompt:
+    if args.prompt:# 8. 判断是否为单次问答
         _run_once(agent, args.prompt)
         return
 
-    # interactive REPL
+    # interactive REPL# 9. 进入持续对话模式
     _repl(agent, config)
 
-
+# 询问用户是否允许执行工具
 def _ask_permission(tool_name: str, arguments: dict) -> str:
     """REPL consent prompt. Anything but a clear yes counts as a no."""
     console.print(f"\n[bold yellow]permission requested:[/] [cyan]{tool_name}[/cyan]({_brief(arguments)})")
@@ -134,7 +136,7 @@ def _ask_permission(tool_name: str, arguments: dict) -> str:
         return "always"
     return "deny"
 
-
+# 单次运行模式
 def _run_once(agent: Agent, prompt: str):
     """Non-interactive: run one prompt and exit."""
     perm = agent.permission
@@ -162,7 +164,7 @@ def _run_once(agent: Agent, prompt: str):
         sys.exit(1)
     print()
 
-
+# 持续对话模式
 def _repl(agent: Agent, config: Config):
     """Interactive read-eval-print loop."""
     perm = agent.permission
@@ -195,7 +197,7 @@ def _repl(agent: Agent, config: Config):
         event.current_buffer.insert_text("\n")
 
     while True:
-        try:
+        try:# 获取用户输入
             user_input = pt_prompt(
                 "You (plan) > " if agent.plan_mode else "You > ",
                 history=history,
@@ -207,7 +209,7 @@ def _repl(agent: Agent, config: Config):
             console.print("\nBye!")
             break
 
-        if not user_input:
+        if not user_input: # 空输入
             continue
 
         # built-in commands
@@ -317,21 +319,21 @@ def _repl(agent: Agent, config: Config):
             streamed.append(tok)
             console.print(f"[dim]{tok}[/dim]", end="")
 
-        try:
+        try:# 调用 Agent
             response = agent.chat(user_input, on_token=on_token, on_tool=on_tool,
                                   on_reasoning=on_reasoning)
             if streamed:
                 print()  # newline after streamed tokens
             else:
                 # response wasn't streamed (came after tool calls)
-                console.print(Markdown(response))
+                console.print(Markdown(response))# 输出结果
         except KeyboardInterrupt:
             console.print("\n[yellow]Interrupted.[/yellow]")
         except Exception as e:  # noqa: BLE001
             # keep the REPL alive no matter what chat() throws
             console.print(f"\n[red]Error: {e}[/red]")
 
-
+# 管理 MCP 服务
 def _mcp(arg: str):
     """The /mcp command: server states, or `reconnect <name>` to revive one."""
     from . import mcp
@@ -362,7 +364,7 @@ def _mcp(arg: str):
         return
     console.print("[yellow]Usage: /mcp [reconnect <name>][/yellow]")
 
-
+# 显示帮助信息
 def _show_help():
     console.print(Panel(
         "[bold]Commands:[/bold]\n"
@@ -387,7 +389,7 @@ def _show_help():
         border_style="dim",
     ))
 
-
+# 简化工具参数的显示
 def _brief(kwargs: dict, maxlen: int = 80) -> str:
     s = ", ".join(f"{k}={repr(v)[:40]}" for k, v in kwargs.items())
     return s[:maxlen] + ("..." if len(s) > maxlen else "")
