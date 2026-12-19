@@ -214,7 +214,7 @@ class LLM:
     def _drain(self, stream, on_token, on_reasoning) -> LLMResponse:
         """Consume one stream into an LLMResponse."""
         content_parts: list[str] = []
-        reasoning_parts: list[str] | None = None
+        reasoning_parts: list[str] | None = None#用于保存模型接口可能额外返回的推理内容片段。
         tc_map: dict[int, dict] = {}  # index -> {id, name, arguments_str}
         prompt_tok = 0
         completion_tok = 0
@@ -295,12 +295,12 @@ class LLM:
         for attempt in range(max_retries):
             try:
                 return self.client.chat.completions.create(**params)
-            except (RateLimitError, APITimeoutError, APIConnectionError):
+            except (RateLimitError, APITimeoutError, APIConnectionError):#异常处理
                 if attempt == max_retries - 1:
                     raise
                 wait = 2 ** attempt
                 time.sleep(wait)
-            except APIError as e:
+            except APIError as e:#处理其他 API 异常
                 # retry 5xx server errors but not 4xx; base APIError has no status_code so read it defensively
                 status_code = getattr(e, "status_code", None)
                 if status_code and status_code >= 500 and attempt < max_retries - 1:
